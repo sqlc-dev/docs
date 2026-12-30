@@ -115,6 +115,13 @@ function extractTitle(rel, src) {
   return { title, body: src.slice(match[0].length).replace(/^\r?\n/, '') };
 }
 
+// Rewrites relative link targets for a page that moves one directory down:
+// `./config.md` → `../config.md`, `../howto/vet.md` → `../../howto/vet.md`.
+// URLs, absolute paths and in-page anchors stay as they are.
+function deepenLinks(line) {
+  return line.replace(/\]\((?![a-z][a-z0-9+.-]*:|\/|#)(?:\.\/)?/gi, '](../');
+}
+
 // The changelog is one long page upstream; render it as one URL per release
 // (reference/changelog/v1.31.1.html) with reference/changelog.html as the
 // release index. Sections look like:
@@ -123,6 +130,9 @@ function extractTitle(rel, src) {
 //   Released 2026-04-22
 //   ### Bug Fixes
 //   - ...
+//
+// Each release page sits one directory below the upstream changelog, so its
+// relative links get an extra `../`.
 //
 // Anything else is contract drift and fails the build.
 function splitChangelog(rel, body) {
@@ -160,7 +170,7 @@ function splitChangelog(rel, body) {
     pages.push({
       rel: `reference/changelog/${s.version}.md`,
       title: s.version,
-      body: s.body.join('\n').trim() + '\n',
+      body: s.body.map(deepenLinks).join('\n').trim() + '\n',
     });
   }
 
